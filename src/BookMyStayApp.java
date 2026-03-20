@@ -34,7 +34,7 @@ class SuiteRoom extends Room {
     }
 }
 
-public class UseCase2RoomInitialization {
+public class BookMyStayApp {
     public static void main(String[] args) {
         Room single = new SingleRoom();
         Room doubleRoom = new DoubleRoom();
