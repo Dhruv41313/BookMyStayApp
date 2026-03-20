@@ -1,49 +1,62 @@
-import java.util.LinkedList;
-import java.util.Queue;
+import java.util.*;
 
-class Reservation {
-    String guestName;
-    String roomType;
+class AddOnService {
+    String name;
+    double price;
 
-    Reservation(String guestName, String roomType) {
-        this.guestName = guestName;
-        this.roomType = roomType;
-    }
-
-    void display() {
-        System.out.println("Guest: " + guestName + ", Room Type: " + roomType);
+    AddOnService(String name, double price) {
+        this.name = name;
+        this.price = price;
     }
 }
 
-class BookingRequestQueue {
-    private Queue<Reservation> queue;
+class AddOnServiceManager {
+    private Map<String, List<AddOnService>> serviceMap;
 
-    BookingRequestQueue() {
-        queue = new LinkedList<>();
+    AddOnServiceManager() {
+        serviceMap = new HashMap<>();
     }
 
-    void addRequest(Reservation reservation) {
-        queue.offer(reservation);
+    void addService(String reservationId, AddOnService service) {
+        serviceMap.putIfAbsent(reservationId, new ArrayList<>());
+        serviceMap.get(reservationId).add(service);
     }
 
-    void displayQueue() {
-        System.out.println("Booking Requests in Queue:\n");
-        for (Reservation r : queue) {
-            r.display();
+    double calculateTotal(String reservationId) {
+        double total = 0;
+        List<AddOnService> services = serviceMap.getOrDefault(reservationId, new ArrayList<>());
+        for (AddOnService s : services) {
+            total += s.price;
         }
+        return total;
+    }
+
+    void displayServices(String reservationId) {
+        List<AddOnService> services = serviceMap.getOrDefault(reservationId, new ArrayList<>());
+        System.out.println("Services for Reservation " + reservationId + ":");
+        for (AddOnService s : services) {
+            System.out.println(s.name + " - $" + s.price);
+        }
+        System.out.println("Total Add-On Cost: $" + calculateTotal(reservationId) + "\n");
     }
 }
 
 public class BookMyStayApp {
     public static void main(String[] args) {
-        BookingRequestQueue bookingQueue = new BookingRequestQueue();
+        AddOnServiceManager manager = new AddOnServiceManager();
 
-        bookingQueue.addRequest(new Reservation("Alice", "Single Room"));
-        bookingQueue.addRequest(new Reservation("Bob", "Double Room"));
-        bookingQueue.addRequest(new Reservation("Charlie", "Suite Room"));
+        String reservationId1 = "SINGLEROOM-1";
+        String reservationId2 = "SUITEROOM-1";
 
-        System.out.println("Hotel Booking System v5.0\n");
+        manager.addService(reservationId1, new AddOnService("Breakfast", 20));
+        manager.addService(reservationId1, new AddOnService("WiFi", 10));
 
-        bookingQueue.displayQueue();
+        manager.addService(reservationId2, new AddOnService("Airport Pickup", 50));
+        manager.addService(reservationId2, new AddOnService("Extra Bed", 30));
+
+        System.out.println("Hotel Booking System v7.0\n");
+
+        manager.displayServices(reservationId1);
+        manager.displayServices(reservationId2);
     }
 }
