@@ -1,62 +1,62 @@
 import java.util.*;
 
-class AddOnService {
-    String name;
-    double price;
+class Reservation {
+    String reservationId;
+    String guestName;
+    String roomType;
 
-    AddOnService(String name, double price) {
-        this.name = name;
-        this.price = price;
+    Reservation(String reservationId, String guestName, String roomType) {
+        this.reservationId = reservationId;
+        this.guestName = guestName;
+        this.roomType = roomType;
+    }
+
+    void display() {
+        System.out.println("Reservation ID: " + reservationId +
+                ", Guest: " + guestName +
+                ", Room Type: " + roomType);
     }
 }
 
-class AddOnServiceManager {
-    private Map<String, List<AddOnService>> serviceMap;
+class BookingHistory {
+    private List<Reservation> history;
 
-    AddOnServiceManager() {
-        serviceMap = new HashMap<>();
+    BookingHistory() {
+        history = new ArrayList<>();
     }
 
-    void addService(String reservationId, AddOnService service) {
-        serviceMap.putIfAbsent(reservationId, new ArrayList<>());
-        serviceMap.get(reservationId).add(service);
+    void addReservation(Reservation reservation) {
+        history.add(reservation);
     }
 
-    double calculateTotal(String reservationId) {
-        double total = 0;
-        List<AddOnService> services = serviceMap.getOrDefault(reservationId, new ArrayList<>());
-        for (AddOnService s : services) {
-            total += s.price;
+    List<Reservation> getAllReservations() {
+        return history;
+    }
+}
+
+class BookingReportService {
+    void generateReport(List<Reservation> reservations) {
+        System.out.println("Booking Report:\n");
+        for (Reservation r : reservations) {
+            r.display();
         }
-        return total;
-    }
 
-    void displayServices(String reservationId) {
-        List<AddOnService> services = serviceMap.getOrDefault(reservationId, new ArrayList<>());
-        System.out.println("Services for Reservation " + reservationId + ":");
-        for (AddOnService s : services) {
-            System.out.println(s.name + " - $" + s.price);
-        }
-        System.out.println("Total Add-On Cost: $" + calculateTotal(reservationId) + "\n");
+        System.out.println("\nTotal Bookings: " + reservations.size());
     }
 }
 
 public class BookMyStayApp {
     public static void main(String[] args) {
-        AddOnServiceManager manager = new AddOnServiceManager();
+        BookingHistory history = new BookingHistory();
 
-        String reservationId1 = "SINGLEROOM-1";
-        String reservationId2 = "SUITEROOM-1";
+        history.addReservation(new Reservation("SINGLEROOM-1", "Alice", "Single Room"));
+        history.addReservation(new Reservation("DOUBLEROOM-1", "Bob", "Double Room"));
+        history.addReservation(new Reservation("SUITEROOM-1", "Charlie", "Suite Room"));
 
-        manager.addService(reservationId1, new AddOnService("Breakfast", 20));
-        manager.addService(reservationId1, new AddOnService("WiFi", 10));
+        BookingReportService reportService = new BookingReportService();
 
-        manager.addService(reservationId2, new AddOnService("Airport Pickup", 50));
-        manager.addService(reservationId2, new AddOnService("Extra Bed", 30));
+        System.out.println("Hotel Booking System v8.0\n");
 
-        System.out.println("Hotel Booking System v7.0\n");
-
-        manager.displayServices(reservationId1);
-        manager.displayServices(reservationId2);
+        reportService.generateReport(history.getAllReservations());
     }
 }
