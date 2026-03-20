@@ -1,17 +1,19 @@
+import java.io.*;
 import java.util.*;
-import java.util.concurrent.*;
 
-class Reservation {
+class Reservation implements Serializable {
+    String reservationId;
     String guestName;
     String roomType;
 
-    Reservation(String guestName, String roomType) {
+    Reservation(String reservationId, String guestName, String roomType) {
+        this.reservationId = reservationId;
         this.guestName = guestName;
         this.roomType = roomType;
     }
 }
 
-class RoomInventory {
+class RoomInventory implements Serializable {
     private Map<String, Integer> inventory;
 
     RoomInventory() {
@@ -21,99 +23,107 @@ class RoomInventory {
         inventory.put("Suite Room", 1);
     }
 
-    public synchronized boolean allocateRoom(String roomType) {
-        int available = inventory.getOrDefault(roomType, 0);
-        if (available > 0) {
-            inventory.put(roomType, available - 1);
-            return true;
-        }
-        return false;
+    void decrement(String roomType) {
+        inventory.put(roomType, inventory.getOrDefault(roomType, 0) - 1);
     }
 
-    public synchronized void displayInventory() {
-        System.out.println("Current Inventory:");
+    void increment(String roomType) {
+        inventory.put(roomType, inventory.getOrDefault(roomType, 0) + 1);
+    }
+
+    int getAvailability(String roomType) {
+        return inventory.getOrDefault(roomType, 0);
+    }
+
+    void display() {
+        System.out.println("Inventory State:");
         for (Map.Entry<String, Integer> entry : inventory.entrySet()) {
             System.out.println(entry.getKey() + ": " + entry.getValue());
         }
     }
 }
 
-class BookingQueue {
-    private Queue<Reservation> queue;
+class BookingHistory implements Serializable {
+    private List<Reservation> reservations;
 
-    BookingQueue() {
-        queue = new LinkedList<>();
+    BookingHistory() {
+        reservations = new ArrayList<>();
     }
 
-    public synchronized void addRequest(Reservation r) {
-        queue.offer(r);
+    void addReservation(Reservation r) {
+        reservations.add(r);
     }
 
-    public synchronized Reservation getNextRequest() {
-        return queue.poll();
+    List<Reservation> getReservations() {
+        return reservations;
     }
 
-    public synchronized boolean isEmpty() {
-        return queue.isEmpty();
+    void display() {
+        System.out.println("Booking History:");
+        for (Reservation r : reservations) {
+            System.out.println(r.reservationId + " - " + r.guestName + " - " + r.roomType);
+        }
     }
 }
 
-class BookingProcessor implements Runnable {
-    private BookingQueue queue;
-    private RoomInventory inventory;
+class PersistenceService {
+    private static final String FILE_NAME = "hotel_state.dat";
 
-    BookingProcessor(BookingQueue queue, RoomInventory inventory) {
-        this.queue = queue;
-        this.inventory = inventory;
+    static void saveState(RoomInventory inventory, BookingHistory history) {
+        try (ObjectOutputStream oos = new ObjectOutputStream(new FileOutputStream(FILE_NAME))) {
+            oos.writeObject(inventory);
+            oos.writeObject(history);
+            System.out.println("System state saved successfully.\n");
+        } catch (IOException e) {
+            System.out.println("Failed to save system state: " + e.getMessage());
+        }
     }
 
-    @Override
-    public void run() {
-        while (true) {
-            Reservation r;
-            synchronized (queue) {
-                if (queue.isEmpty()) break;
-                r = queue.getNextRequest();
-            }
+    static Object[] loadState() {
+        File file = new File(FILE_NAME);
+        if (!file.exists()) return null;
 
-            if (r != null) {
-                boolean success = inventory.allocateRoom(r.roomType);
-                if (success) {
-                    System.out.println(Thread.currentThread().getName() + " booked " + r.roomType + " for " + r.guestName);
-                } else {
-                    System.out.println(Thread.currentThread().getName() + " failed to book " + r.roomType + " for " + r.guestName + " (No availability)");
-                }
-            }
+        try (ObjectInputStream ois = new ObjectInputStream(new FileInputStream(FILE_NAME))) {
+            RoomInventory inventory = (RoomInventory) ois.readObject();
+            BookingHistory history = (BookingHistory) ois.readObject();
+            System.out.println("System state loaded successfully.\n");
+            return new Object[]{inventory, history};
+        } catch (IOException | ClassNotFoundException e) {
+            System.out.println("Failed to load system state: " + e.getMessage());
+            return null;
         }
     }
 }
 
 public class BookMyStayApp {
-    public static void main(String[] args) throws InterruptedException {
-        RoomInventory inventory = new RoomInventory();
-        BookingQueue bookingQueue = new BookingQueue();
+    public static void main(String[] args) {
+        Object[] state = PersistenceService.loadState();
+        RoomInventory inventory;
+        BookingHistory history;
 
-        bookingQueue.addRequest(new Reservation("Alice", "Single Room"));
-        bookingQueue.addRequest(new Reservation("Bob", "Single Room"));
-        bookingQueue.addRequest(new Reservation("Charlie", "Double Room"));
-        bookingQueue.addRequest(new Reservation("David", "Suite Room"));
-        bookingQueue.addRequest(new Reservation("Eve", "Single Room"));
-
-        System.out.println("Hotel Booking System v11.0 - Concurrent Simulation\n");
-
-        int numThreads = 3;
-        Thread[] threads = new Thread[numThreads];
-
-        for (int i = 0; i < numThreads; i++) {
-            threads[i] = new Thread(new BookingProcessor(bookingQueue, inventory), "BookingThread-" + (i + 1));
-            threads[i].start();
+        if (state != null) {
+            inventory = (RoomInventory) state[0];
+            history = (BookingHistory) state[1];
+        } else {
+            inventory = new RoomInventory();
+            history = new BookingHistory();
         }
 
-        for (Thread t : threads) {
-            t.join();
-        }
+        System.out.println("Hotel Booking System v12.0\n");
 
-        System.out.println("\nFinal Inventory State:");
-        inventory.displayInventory();
+        Reservation r1 = new Reservation("SINGLEROOM-1", "Alice", "Single Room");
+        Reservation r2 = new Reservation("DOUBLEROOM-1", "Bob", "Double Room");
+
+        history.addReservation(r1);
+        history.addReservation(r2);
+
+        inventory.decrement(r1.roomType);
+        inventory.decrement(r2.roomType);
+
+        inventory.display();
+        System.out.println();
+        history.display();
+
+        PersistenceService.saveState(inventory, history);
     }
 }
