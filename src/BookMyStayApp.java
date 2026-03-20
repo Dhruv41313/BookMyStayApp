@@ -1,8 +1,14 @@
 import java.util.*;
 
-class InvalidBookingException extends Exception {
-    InvalidBookingException(String message) {
-        super(message);
+class Reservation {
+    String reservationId;
+    String guestName;
+    String roomType;
+
+    Reservation(String reservationId, String guestName, String roomType) {
+        this.reservationId = reservationId;
+        this.guestName = guestName;
+        this.roomType = roomType;
     }
 }
 
@@ -13,55 +19,99 @@ class RoomInventory {
         inventory = new HashMap<>();
         inventory.put("Single Room", 1);
         inventory.put("Double Room", 1);
-        inventory.put("Suite Room", 0);
+        inventory.put("Suite Room", 1);
     }
 
-    void validateRoomType(String roomType) throws InvalidBookingException {
-        if (!inventory.containsKey(roomType)) {
-            throw new InvalidBookingException("Invalid room type: " + roomType);
-        }
+    void increment(String roomType) {
+        inventory.put(roomType, inventory.getOrDefault(roomType, 0) + 1);
     }
 
-    void checkAvailability(String roomType) throws InvalidBookingException {
-        int available = inventory.get(roomType);
-        if (available <= 0) {
-            throw new InvalidBookingException("No availability for: " + roomType);
-        }
+    int getAvailability(String roomType) {
+        return inventory.getOrDefault(roomType, 0);
+    }
+}
+
+class BookingHistory {
+    private List<Reservation> confirmedReservations;
+
+    BookingHistory() {
+        confirmedReservations = new ArrayList<>();
     }
 
-    void bookRoom(String roomType) throws InvalidBookingException {
-        validateRoomType(roomType);
-        checkAvailability(roomType);
+    void addReservation(Reservation r) {
+        confirmedReservations.add(r);
+    }
 
-        int current = inventory.get(roomType);
-        if (current - 1 < 0) {
-            throw new InvalidBookingException("Inventory cannot be negative for: " + roomType);
+    boolean removeReservation(String reservationId) {
+        return confirmedReservations.removeIf(r -> r.reservationId.equals(reservationId));
+    }
+
+    boolean exists(String reservationId) {
+        return confirmedReservations.stream()
+                .anyMatch(r -> r.reservationId.equals(reservationId));
+    }
+
+    void display() {
+        for (Reservation r : confirmedReservations) {
+            System.out.println("Reservation ID: " + r.reservationId +
+                    ", Guest: " + r.guestName +
+                    ", Room Type: " + r.roomType);
+        }
+    }
+}
+
+class CancellationService {
+    private RoomInventory inventory;
+    private BookingHistory history;
+    private Stack<String> rollbackStack;
+
+    CancellationService(RoomInventory inventory, BookingHistory history) {
+        this.inventory = inventory;
+        this.history = history;
+        this.rollbackStack = new Stack<>();
+    }
+
+    void cancelBooking(String reservationId, String roomType) {
+        if (!history.exists(reservationId)) {
+            System.out.println("Cancellation failed: Reservation does not exist - " + reservationId + "\n");
+            return;
         }
 
-        inventory.put(roomType, current - 1);
+        history.removeReservation(reservationId);
+        rollbackStack.push(reservationId);
+        inventory.increment(roomType);
+
+        System.out.println("Booking cancelled successfully: " + reservationId + "\n");
     }
 }
 
 public class BookMyStayApp {
     public static void main(String[] args) {
         RoomInventory inventory = new RoomInventory();
+        BookingHistory history = new BookingHistory();
 
-        String[] bookingRequests = {
-                "Single Room",
-                "Suite Room",
-                "Deluxe Room"
-        };
+        Reservation r1 = new Reservation("SINGLEROOM-1", "Alice", "Single Room");
+        Reservation r2 = new Reservation("DOUBLEROOM-1", "Bob", "Double Room");
 
-        System.out.println("Hotel Booking System v9.0\n");
+        history.addReservation(r1);
+        history.addReservation(r2);
 
-        for (String request : bookingRequests) {
-            try {
-                System.out.println("Processing booking for: " + request);
-                inventory.bookRoom(request);
-                System.out.println("Booking successful for: " + request + "\n");
-            } catch (InvalidBookingException e) {
-                System.out.println("Booking failed: " + e.getMessage() + "\n");
-            }
-        }
+        CancellationService cancellationService = new CancellationService(inventory, history);
+
+        System.out.println("Hotel Booking System v10.0\n");
+
+        history.display();
+        System.out.println();
+
+        cancellationService.cancelBooking("SINGLEROOM-1", "Single Room");
+        cancellationService.cancelBooking("SUITEROOM-1", "Suite Room"); // invalid
+
+        System.out.println("Current Booking History:\n");
+        history.display();
+
+        System.out.println("\nCurrent Inventory Availability:");
+        System.out.println("Single Room: " + inventory.getAvailability("Single Room"));
+        System.out.println("Double Room: " + inventory.getAvailability("Double Room"));
+        System.out.println("Suite Room: " + inventory.getAvailability("Suite Room"));
     }
 }
